@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>管理后台 - SSO 控制中心</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .admin-layout {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            gap: 2rem;
+            width: 95%;
+            max-width: 1400px;
+            margin: 2rem auto;
+        }
+        .sidebar {
+            background: var(--card-bg);
+            backdrop-filter: blur(10px);
+            border: 1px solid var(--border-color);
+            border-radius: 1.5rem;
+            padding: 1.5rem;
+            height: fit-content;
+        }
+        .sidebar-nav { list-style: none; }
+        .sidebar-nav li { margin-bottom: 0.5rem; }
+        .sidebar-nav a {
+            display: block;
+            padding: 0.75rem 1rem;
+            color: var(--text-muted);
+            text-decoration: none;
+            border-radius: 0.75rem;
+            transition: all 0.2s;
+        }
+        .sidebar-nav a.active, .sidebar-nav a:hover {
+            background: rgba(99, 102, 241, 0.1);
+            color: var(--primary-color);
+        }
+        .main-content { animation: fadeIn 0.5s ease-out; }
+        .section-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 1.5rem;
+            padding: 2rem;
+            margin-bottom: 2rem;
+        }
+        .table-custom { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        .table-custom th, .table-custom td {
+            padding: 1rem;
+            text-align: left;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .table-custom th { color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase; }
+        .badge {
+            display: inline-block;
+            padding: 0.25rem 0.5rem;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 0.4rem;
+            font-size: 0.75rem;
+            margin-right: 0.25rem;
+            margin-bottom: 0.25rem;
+        }
+
+        /* --- 按钮系统全量重构：确保像素级对称 --- */
+        .btn {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            border: 1px solid transparent;
+            border-radius: 0.75rem;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-weight: 500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            white-space: nowrap;
+            height: 3.5rem;
+            width: 100%;
+            font-size: 1rem;
+        }
+        .btn-sm { height: 2.2rem; padding: 0 1rem; font-size: 0.75rem; width: auto; }
+        
+        .btn-login {
+            background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%);
+            color: white;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+        }
+        .btn-login:hover {
+            filter: brightness(1.1);
+            box-shadow: 0 10px 15px -3px rgba(16, 185, 129, 0.2);
+        }
+        
+        .btn-outline {
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: #e2e8f0;
+        }
+        .btn-outline:hover {
+            background: rgba(255, 255, 255, 0.08);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+        
+        .modal-footer {
+            display: flex;
+            flex-direction: row;
+            justify-content: space-between;
+            align-items: center;
+            gap: 1.25rem;
+            margin-top: 2rem;
+            width: 100%;
+        }
+        .modal-footer .btn { flex: 1; }
+
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 1000;
+            align-items: center; justify-content: center;
+        }
+        .modal-content { 
+            background: #1e293b; padding: 3rem; border-radius: 2rem; 
+            width: 500px; border: 1px solid rgba(255,255,255,0.1); 
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+        }
+        .checkbox-group { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1.5rem 0; }
+        .checkbox-item { display: flex; align-items: center; gap: 0.5rem; color: var(--text-main); font-size: 0.95rem; cursor: pointer; }
+        
+        /* 角色标签样式 */
+        .role-badge {
+            font-weight: bold;
+            padding: 0.2rem 0.6rem;
+            border-radius: 1rem;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+        }
+        .role-admin { background: rgba(245, 158, 11, 0.2); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.3); }
+        .role-user { background: rgba(148, 163, 184, 0.2); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.3); }
+    </style>
+</head>
+<body>
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+    <div class="admin-layout">
+        <aside class="sidebar">
+            <div style="text-align: center; margin-bottom: 2rem; padding-bottom: 1.5rem; border-bottom: 1px solid rgba(255,255,255,0.05);">
+                <div style="width: 60px; height: 60px; border-radius: 50%; background: var(--primary-color); margin: 0 auto 0.8rem; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; font-weight: bold; overflow: hidden; border: 2px solid rgba(255,255,255,0.1);">
+                    {% if admin_user.avatar_url %}
+                        <img src="{{ admin_user.avatar_url }}" style="width: 100%; height: 100%; object-fit: cover;">
+                    {% else %}
+                        {{ admin_user.username[0].upper() }}
+                    {% endif %}
+                </div>
+                <div style="font-weight: 600;">{{ admin_user.full_name or admin_user.username }}</div>
+                <div style="font-size: 0.7rem; color: var(--text-muted); margin-top: 0.2rem;">系统管理员</div>
+                <button onclick="openEditUserModal({{ admin_user.id }}, '{{ admin_user.username }}', '{{ admin_user.full_name or '' }}', '{{ admin_user.email or '' }}', 'admin')" style="background: transparent; border: 1px solid rgba(255,255,255,0.1); color: var(--text-muted); font-size: 0.7rem; padding: 0.3rem 0.6rem; border-radius: 0.5rem; margin-top: 0.8rem; cursor: pointer;">个人设置</button>
+            </div>
+            
+            <ul class="sidebar-nav">
+                <li><a href="#users-section" class="active">用户角色管理</a></li>
+                <li><a href="#approvals-section">审批中心</a></li>
+                <li><a href="#apps-section">已接入应用</a></li>
+                <li><a href="/docs/sso">集成文档</a></li>
+                <li style="margin-top: 2rem;"><a href="/logout" style="color: #ef4444;">安全退出</a></li>
+            </ul>
+        </aside>
+
+        <main class="main-content">
+            <!-- 审批中心 (新增) -->
+            <section id="approvals-section" class="section-card" style="display: none;">
+                <h2 style="margin-bottom: 1.5rem;">审批中心</h2>
+                <table class="table-custom">
+                    <thead>
+                        <tr>
+                            <th>申请人</th>
+                            <th>申请类型</th>
+                            <th>详情</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for req in pending_requests %}
+                        <tr>
+                            <td><strong>{{ req.username }}</strong></td>
+                            <td>{{ "新应用注册" if req.request_type == "NEW_APP" else "权限申请" }}</td>
+                            <td>
+                                {% if req.request_type == "NEW_APP" %}
+                                    <div style="font-size: 0.9rem;">名称: {{ req.app_name }}</div>
+                                    <div style="font-size: 0.8rem; color: var(--text-muted);">Key: {{ req.app_key }}</div>
+                                {% else %}
+                                    <div style="font-size: 0.9rem;">系统: {{ req.app_name }}</div>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <div style="display: flex; gap: 0.5rem;">
+                                    <form action="/admin/approvals/{{ req.id }}/approve" method="POST">
+                                        <button type="submit" class="btn btn-login btn-sm" style="background: #10b981;">通过</button>
+                                    </form>
+                                    <form action="/admin/approvals/{{ req.id }}/reject" method="POST">
+                                        <button type="submit" class="btn btn-outline btn-sm" style="border-color: #ef4444; color: #ef4444;">拒绝</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% else %}
+                        <tr><td colspan="4" style="text-align: center; color: var(--text-muted);">暂无待审批项</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+
+            <section id="users-section" class="section-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                    <h2>用户与账号生命周期管理</h2>
+                    <button class="btn btn-login btn-sm" onclick="openModal('addUserModal')" style="width: auto; padding: 0 1.5rem;">+ 新增主账号</button>
+                </div>
+                <table class="table-custom">
+                    <thead>
+                        <tr>
+                            <th style="width: 20%;">用户详情</th>
+                            <th style="width: 15%;">全名</th>
+                            <th style="width: 10%;">角色/类型</th>
+                            <th style="width: 15%;">账号状态</th>
+                            <th style="width: 15%;">到期时间</th>
+                            <th style="width: 25%; text-align: right;">管理操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- 主账号列表 -->
+                        {% for user in users %}
+                        <tr style="background: rgba(99, 102, 241, 0.05);">
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 0.8rem;">
+                                    <div style="width: 36px; height: 36px; border-radius: 50%; background: var(--primary-color); display: flex; align-items: center; justify-content: center; font-weight: bold; overflow: hidden; border: 2px solid rgba(255,255,255,0.1);">
+                                        {% if user.avatar_url %}
+                                            <img src="{{ user.avatar_url }}" style="width: 100%; height: 100%; object-fit: cover;">
+                                        {% else %}
+                                            {{ user.username[0].upper() }}
+                                        {% endif %}
+                                    </div>
+                                    <div style="overflow: hidden;">
+                                        <div style="font-weight: 600; font-size: 0.95rem;">{{ user.username }}</div>
+                                        <div style="font-size: 0.75rem; color: var(--text-muted);">{{ user.email or '主账号' }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>{{ user.full_name or '-' }}</td>
+                            <td>
+                                <span class="role-badge {{ 'role-admin' if user.role == 'admin' else 'role-user' }}">
+                                    {{ '管理员' if user.role == 'admin' else '主账号' }}
+                                </span>
+                            </td>
+                            <td>
+                                <span class="status-badge" style="background: {{ 'rgba(16,185,129,0.2)' if user.status == 'active' else 'rgba(239,68,68,0.2)' }}; color: {{ '#10b981' if user.status == 'active' else '#ef4444' }};">
+                                    {{ '正常' if user.status == 'active' else ('冻结' if user.status == 'frozen' else ('锁定' if user.status == 'locked' else '过期')) }}
+                                </span>
+                            </td>
+                            <td style="font-size: 0.8rem; color: var(--text-muted);">{{ user.expires_at or '永久有效' }}</td>
+                            <td style="text-align: right;">
+                                <div style="display: flex; gap: 0.5rem; justify-content: flex-end; align-items: center;">
+                                    <button class="btn btn-outline btn-sm" onclick="openEditUserModal({{ user.id }}, '{{ user.username }}', '{{ user.full_name or '' }}', '{{ user.email or '' }}', '{{ user.role }}', '{{ user.status }}', '{{ user.expires_at or '' }}')">编辑</button>
+                                    {% if user.role != 'admin' %}
+                                    <button class="btn btn-outline btn-sm" onclick="openAccessModal({{ user.id }}, '{{ user.username }}', {{ user_permissions.get(user.id, []) }})">授权</button>
+                                    {% endif %}
+                                    <form action="/admin/users/delete/{{ user.id }}" method="POST" style="margin: 0;" onsubmit="return confirm('彻底删除主账号及其权限？')">
+                                        <button type="submit" class="btn btn-sm" style="border: 1px solid #ef4444; color: #ef4444;" {{ 'disabled' if user.username == 'admin' }}>删除</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                        
+                        <!-- 子账号列表 -->
+                        {% for sub in sub_accounts %}
+                        <tr style="border-left: 4px solid #34d399;">
+                            <td>
+                                <div style="display: flex; align-items: center; gap: 0.8rem; padding-left: 1rem;">
+                                    <div style="width: 30px; height: 30px; border-radius: 50%; background: #34d399; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; color: white;">子</div>
+                                    <div style="overflow: hidden;">
+                                        <div style="font-weight: 600; font-size: 0.9rem;">{{ sub.username }}</div>
+                                        <div style="font-size: 0.7rem; color: var(--text-muted);">所属: {{ sub.main_user.username }}</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>{{ sub.full_name or '-' }}</td>
+                            <td><span style="font-size: 0.75rem; color: #34d399; background: rgba(52,211,153,0.1); padding: 0.1rem 0.5rem; border-radius: 4px;">子账号</span></td>
+                            <td>
+                                <span class="status-badge" style="background: {{ 'rgba(16,185,129,0.2)' if sub.status == 'active' else 'rgba(239,68,68,0.2)' }}; color: {{ '#10b981' if sub.status == 'active' else '#ef4444' }};">
+                                    {{ '正常' if sub.status == 'active' else '冻结' }}
+                                </span>
+                            </td>
+                            <td style="font-size: 0.8rem; color: var(--text-muted);">-</td>
+                            <td style="text-align: right;">
+                                <div style="display: flex; gap: 0.5rem; justify-content: flex-end; align-items: center;">
+                                    <button class="btn btn-outline btn-sm" onclick="openEditUserModal({{ sub.id }}, '{{ sub.username }}', '{{ sub.full_name or '' }}', '', '', '{{ sub.status }}', '', 'sub')">编辑</button>
+                                    <form action="/sub-accounts/update-status" method="POST" style="margin: 0;">
+                                        <input type="hidden" name="sub_id" value="{{ sub.id }}">
+                                        <input type="hidden" name="status_val" value="{{ 'frozen' if sub.status == 'active' else 'active' }}">
+                                        <button type="submit" class="btn btn-outline btn-sm" style="color: {{ '#fbbf24' if sub.status == 'active' else '#10b981' }}; border-color: {{ '#fbbf24' if sub.status == 'active' else '#10b981' }};">
+                                            {{ '冻结' if sub.status == 'active' else '激活' }}
+                                        </button>
+                                    </form>
+                                    <form action="/sub-accounts/delete" method="POST" style="margin: 0;" onsubmit="return confirm('确定彻底删除该子账号？')">
+                                        <input type="hidden" name="sub_id" value="{{ sub.id }}">
+                                        <button type="submit" class="btn btn-sm" style="border: 1px solid #ef4444; color: #ef4444;">删除</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+
+            <!-- 应用列表保持不变 -->
+            <section id="apps-section" class="section-card">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                    <h2>已接入应用</h2>
+                    <button class="btn btn-login btn-sm" onclick="openModal('addAppModal')">+ 注册新应用</button>
+                </div>
+                <table class="table-custom">
+                    <thead><tr><th>系统名称</th><th>APP_KEY</th><th>API 秘钥</th><th>操作</th></tr></thead>
+                    <tbody>
+                        {% for app in apps %}
+                        <tr>
+                            <td><strong>{{ app.name }}</strong></td>
+                            <td><code>{{ app.app_key }}</code></td>
+                            <td><code style="color: #6366f1;">{{ app.app_secret }}</code></td>
+                            <td style="display: flex; gap: 0.5rem;">
+                                <a href="{{ app.homepage_url }}" target="_blank" class="btn btn-outline btn-sm" style="text-decoration: none;">访问</a>
+                                <form action="/admin/apps/delete/{{ app.id }}" method="POST">
+                                    <button type="submit" class="btn btn-sm" style="border: 1px solid #ef4444; background: transparent; color:#ef4444;">删除</button>
+                                </form>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+        </main>
+    </div>
+
+    <!-- 弹窗：系统授权 -->
+    <div id="accessModal" class="modal">
+        <div class="modal-content">
+            <h3>系统权限分配</h3>
+            <p id="accessTargetUser" style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem;"></p>
+            <form action="/admin/users/update-access" method="POST">
+                <input type="hidden" name="user_id" id="accessUserId">
+                <div class="checkbox-group">
+                    {% for app in apps %}
+                    <label class="checkbox-item"><input type="checkbox" name="app_ids" value="{{ app.id }}" class="app-checkbox"> {{ app.name }}</label>
+                    {% endfor %}
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-login">保存授权</button>
+                    <button type="button" class="btn btn-outline" onclick="closeModal('accessModal')">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 弹窗：修改角色 -->
+    <div id="roleModal" class="modal">
+        <div class="modal-content">
+            <h3>修改用户角色</h3>
+            <p id="roleTargetUser" style="font-size: 0.9rem; color: var(--text-muted); margin-bottom: 1.5rem;"></p>
+            <form action="/admin/users/update-role" method="POST">
+                <input type="hidden" name="user_id" id="roleUserId">
+                <div class="form-group">
+                    <label>选择角色</label>
+                    <select name="role" id="roleSelect" style="width: 100%; background: #0f172a; border: 1px solid var(--border-color); color: white; padding: 0.75rem; border-radius: 0.5rem;">
+                        <option value="user">普通用户 (Standard User)</option>
+                        <option value="admin">管理员 (Administrator)</option>
+                    </select>
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-login" style="background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%);">保存修改</button>
+                    <button type="button" class="btn btn-outline" onclick="closeModal('roleModal')">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 弹窗：新增用户 -->
+    <div id="addUserModal" class="modal">
+        <div class="modal-content">
+            <h3>添加新用户</h3>
+            <form action="/admin/users/add" method="POST">
+                <div class="form-group"><label>用户名</label><input type="text" name="username" required></div>
+                <div class="form-group"><label>登录密码</label><input type="password" name="password" required></div>
+                <div class="form-group"><label>角色设定</label>
+                    <select name="role" style="width: 100%; background: #0f172a; border: 1px solid var(--border-color); color: white; padding: 0.75rem; border-radius: 0.5rem;">
+                        <option value="user">普通用户</option>
+                        <option value="admin">管理员</option>
+                    </select>
+                </div>
+                <div class="form-group"><label>全名</label><input type="text" name="full_name"></div>
+                <div class="form-group"><label>邮箱</label><input type="email" name="email"></div>
+                <div class="form-group">
+                    <label>账号到期时间</label>
+                    <input type="datetime-local" name="expires_at" style="width: 100%; background: #0f172a; border: 1px solid var(--border-color); color: white; padding: 0.75rem; border-radius: 0.5rem;">
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-login">立即创建</button>
+                    <button type="button" class="btn btn-outline" onclick="closeModal('addUserModal')">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 弹窗：新增应用保持不变 -->
+    <div id="addAppModal" class="modal">
+        <div class="modal-content">
+            <h3>注册新子系统</h3>
+            <form action="/admin/apps/add" method="POST">
+                <div class="form-group"><label>系统名称</label><input type="text" name="name" required></div>
+                <div class="form-group"><label>APP_KEY</label><input type="text" name="app_key" required></div>
+                <div class="form-group"><label>主页地址</label><input type="url" name="homepage_url" required></div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-login">确认注册</button>
+                    <button type="button" class="btn btn-outline" onclick="closeModal('addAppModal')">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 编辑用户资料弹窗 (管理员用) -->
+    <div id="editUserModal" class="modal">
+        <div class="modal-content" style="max-width: 450px;">
+            <h2 id="editUserTitle">编辑用户资料</h2>
+            <form action="/admin/users/edit" method="POST">
+                <input type="hidden" name="user_id" id="edit_user_id">
+                <input type="hidden" name="acc_type" id="edit_acc_type" value="main">
+                <div class="form-group">
+                    <label>全名 / 昵称</label>
+                    <input type="text" name="full_name" id="edit_full_name">
+                </div>
+                <div class="form-group" id="group_email">
+                    <label>电子邮箱</label>
+                    <input type="email" name="email" id="edit_email" placeholder="yourname@example.com">
+                </div>
+                <div class="form-group" id="group_role">
+                    <label>用户角色</label>
+                    <select name="role" id="edit_role">
+                        <option value="user">普通用户 / 主账号</option>
+                        <option value="admin">管理员</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>账号状态</label>
+                    <select name="status" id="edit_status">
+                        <option value="active">正常 (Active)</option>
+                        <option value="frozen">冻结 (Frozen)</option>
+                        <option value="locked">锁定 (Locked)</option>
+                        <option value="expired">过期 (Expired)</option>
+                    </select>
+                </div>
+                <div class="form-group" id="group_expires_at">
+                    <label>到期时间</label>
+                    <input type="datetime-local" name="expires_at" id="edit_expires_at" style="width: 100%; background: #0f172a; border: 1px solid var(--border-color); color: white; padding: 0.75rem; border-radius: 0.5rem;">
+                </div>
+                <div class="form-group">
+                    <label>重置密码 (留空则不修改)</label>
+                    <input type="password" name="password" placeholder="请输入新密码">
+                </div>
+                <div class="modal-footer" style="display: flex; gap: 1rem; margin-top: 2rem;">
+                    <button type="button" class="btn btn-secondary" style="flex: 1;" onclick="closeModal('editUserModal')">取消</button>
+                    <button type="submit" class="btn btn-primary" style="flex: 1;">保存更改</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+        function openEditUserModal(id, username, fullName, email, role, status, expiresAt, accType = 'main') {
+            document.getElementById('edit_user_id').value = id;
+            document.getElementById('edit_acc_type').value = accType;
+            document.getElementById('edit_full_name').value = fullName;
+            
+            // 子账号隐藏无关字段
+            if (accType === 'sub') {
+                document.getElementById('group_email').style.display = 'none';
+                document.getElementById('group_role').style.display = 'none';
+                document.getElementById('group_expires_at').style.display = 'none';
+                document.getElementById('editUserTitle').innerText = '编辑子账号: ' + username;
+            } else {
+                document.getElementById('group_email').style.display = 'block';
+                document.getElementById('group_role').style.display = 'block';
+                document.getElementById('group_expires_at').style.display = 'block';
+                document.getElementById('edit_email').value = email;
+                document.getElementById('edit_role').value = role;
+                document.getElementById('edit_expires_at').value = (expiresAt && expiresAt !== 'None') ? expiresAt.replace(' ', 'T').substring(0, 16) : '';
+                document.getElementById('editUserTitle').innerText = '编辑主账号: ' + username;
+            }
+            
+            document.getElementById('edit_status').value = status;
+            
+            // 转换 yyyy-MM-dd HH:mm:ss 为 datetime-local 格式 (yyyy-MM-ddTHH:mm)
+            if (expiresAt && expiresAt !== 'None') {
+                const parts = expiresAt.split(' ');
+                if (parts.length === 2) {
+                    document.getElementById('edit_expires_at').value = parts[0] + 'T' + parts[1].substring(0, 5);
+                }
+            } else {
+                document.getElementById('edit_expires_at').value = '';
+            }
+            
+            document.getElementById('editUserTitle').innerText = '编辑主账号: ' + username;
+            
+            // 超级管理员不允许自降身份
+            if (username === 'admin') {
+                document.getElementById('group_role').style.display = 'none';
+            } else if (accType === 'main') {
+                document.getElementById('group_role').style.display = 'block';
+            }
+            
+            openModal('editUserModal');
+        }
+        
+        // 标签页切换逻辑
+        document.querySelectorAll('.sidebar-nav a').forEach(link => {
+            link.addEventListener('click', function(e) {
+                const targetId = this.getAttribute('href');
+                if (targetId.startsWith('#')) {
+                    e.preventDefault();
+                    // 切换 Active 样式
+                    document.querySelectorAll('.sidebar-nav a').forEach(l => l.classList.remove('active'));
+                    this.classList.add('active');
+                    // 切换 Section 显示
+                    document.querySelectorAll('.section-card').forEach(s => s.style.display = 'none');
+                    document.querySelector(targetId).style.display = 'block';
+                }
+            });
+        });
+
+        function openAccessModal(userId, username, userAppIds) {
+            document.getElementById('accessUserId').value = userId;
+            document.getElementById('accessTargetUser').innerText = '正在为 ' + username + ' 配置可访问系统';
+            const checkboxes = document.querySelectorAll('.app-checkbox');
+            checkboxes.forEach(cb => { cb.checked = userAppIds.includes(parseInt(cb.value)); });
+            openModal('accessModal');
+        }
+        function openRoleModal(userId, username, currentRole) {
+            document.getElementById('roleUserId').value = userId;
+            document.getElementById('roleTargetUser').innerText = '正在修改 ' + username + ' 的系统角色';
+            document.getElementById('roleSelect').value = currentRole;
+            openModal('roleModal');
+        }
+        window.onclick = function(event) { if (event.target.className === 'modal') { event.target.style.display = 'none'; } }
+    </script>
+</body>
+</html>

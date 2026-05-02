@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>访问受限 - SSO</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .error-card {
+            text-align: center;
+            padding: 3rem;
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 1.5rem;
+            animation: fadeIn 0.5s ease-out;
+        }
+        .icon-warning {
+            font-size: 4rem;
+            color: #fbbf24;
+            margin-bottom: 1.5rem;
+        }
+    </style>
+</head>
+<body>
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+    <div class="login-container">
+        <div class="error-card">
+            <div class="icon-warning">⚠️</div>
+            <h1 style="margin-bottom: 1rem;">访问受限</h1>
+            <p style="color: var(--text-muted); margin-bottom: 2rem;">{{ message }}</p>
+            <a href="/logout" class="btn-login" style="text-decoration: none; display: block;">重新登录</a>
+            <a href="/" style="color: var(--primary-color); display: inline-block; margin-top: 1.5rem; text-decoration: none; font-size: 0.875rem;">返回首页</a>
+        </div>
+    </div>
+</body>
+</html>

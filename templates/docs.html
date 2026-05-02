@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSO 统一身份认证接口对接文档</title>
+    <script src="https://cdn.staticfile.org/mermaid/10.2.4/mermaid.min.js"></script>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .docs-container {
+            width: 90%; max-width: 1000px; margin: 3rem auto;
+            background: var(--card-bg); backdrop-filter: blur(16px);
+            border: 1px solid var(--border-color); border-radius: 2rem;
+            padding: 4rem; color: var(--text-main);
+            overflow-y: auto; max-height: 85vh;
+        }
+        h1, h2, h3 { margin-top: 2rem; margin-bottom: 1rem; color: #818cf8; }
+        p { line-height: 1.8; color: #cbd5e1; margin-bottom: 1rem; }
+        pre { background: #0f172a; padding: 1.2rem; border-radius: 0.75rem; overflow-x: auto; border: 1px solid rgba(255,255,255,0.1); margin: 1.5rem 0; }
+        code { color: #f472b6; font-family: Consolas, monospace; }
+        table { width: 100%; border-collapse: collapse; margin: 1.5rem 0; background: rgba(0,0,0,0.2); }
+        th, td { border: 1px solid var(--border-color); padding: 0.75rem 1rem; text-align: left; }
+        th { background: rgba(255, 255, 255, 0.05); color: var(--text-muted); }
+        .mermaid { background: white; padding: 1rem; border-radius: 0.5rem; margin: 2rem 0; display: flex; justify-content: center; }
+        .back-home { position: fixed; top: 1.5rem; left: 1.5rem; color: var(--text-muted); text-decoration: none; }
+    </style>
+</head>
+<body>
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+    <a href="/" class="back-home">← 返回首页</a>
+
+    <div class="docs-container">
+        <h1>SSO 统一身份认证接口对接文档</h1>
+        <p>本文档旨在说明子系统（Service Provider, SP）如何对接本 SSO 认证中心（Identity Provider, IdP）。</p>
+
+        <h2 style="color: #fbbf24;">⚠️ 安全升级提示</h2>
+        <p>为了保障安全，所有的后端核销请求（/api/verify）现在都必须携带 <code>app_key</code> 和 <code>app_secret</code>，且必须使用 <strong>POST</strong> 方法。</p>
+
+        <h2>1. 认证流程概述</h2>
+        <div class="mermaid">
+        sequenceDiagram
+            participant User as 用户
+            participant App as 子系统 (SP)
+            participant SSO as SSO 中心 (IdP)
+
+            User->>App: 访问受保护页面
+            App-->>User: 未登录，重定向至 SSO 登录页 (?redirect_uri=xxx)
+            User->>SSO: 提交用户名密码
+            SSO-->>User: 登录成功，设置 SSO Cookie
+            SSO-->>User: 重定向回子系统 (带 token 参数或由共享 Cookie 传递)
+            User->>App: 携带 token 请求子系统
+            App->>SSO: POST /api/verify (JSON: token, app_key, app_secret)
+            SSO-->>App: 返回鉴权结果 (JSON: valid, type, user)
+            App-->>User: 登录成功，放行路由
+        </div>
+
+        <h2>2. 接口定义</h2>
+
+        <h3>2.1 统一登录入口 (前端跳转)</h3>
+        <table>
+            <thead>
+                <tr><th>参数名</th><th>类型</th><th>是否必选</th><th>说明</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>redirect_uri</td><td>string</td><td>是</td><td>登录成功后回跳的完整 URL。</td></tr>
+                <tr><td>app_key</td><td>string</td><td>否</td><td>可选参数，建议附带用于 SSO 做日志追踪。</td></tr>
+            </tbody>
+        </table>
+
+        <h3>2.2 凭证校验接口 (后端安全核销)</h3>
+        <p><strong>注意</strong>：该接口必须在后端（Server-to-Server）调用，严禁在前端 JS 中暴露秘钥。请向 <code>/api/verify</code> 发送 POST 请求。</p>
+        <table>
+            <thead>
+                <tr><th>参数名</th><th>类型</th><th>是否必选</th><th>说明</th></tr>
+            </thead>
+            <tbody>
+                <tr><td>token</td><td>string</td><td>是</td><td>用户登录后获取的 JWT Token。</td></tr>
+                <tr><td>app_key</td><td>string</td><td>是</td><td>子系统的 App Key。</td></tr>
+                <tr><td>app_secret</td><td>string</td><td>是</td><td>子系统的 <strong>API 秘钥</strong>（管理后台查看）。</td></tr>
+            </tbody>
+        </table>
+
+        <hr style="border-color: var(--border-color); margin: 2rem 0;">
+
+        <h2>3. 最新代码示例 (Python)</h2>
+        <pre><code>import requests
+SSO_VERIFY_URL = "http://127.0.0.1:8001/api/verify"
+
+def check_user_token(token):
+    # 使用 POST 提交 JSON 数据进行安全校验
+    payload = {
+        "token": token,
+        "app_key": "crm_prod", 
+        "app_secret": "系统分配的32位秘钥" 
+    }
+    # 若验证失败 (例如 token 伪造/过期/登出)，将返回 401/403 状态码
+    response = requests.post(SSO_VERIFY_URL, json=payload)
+    
+    if response.status_code == 200:
+        return response.json() # {"valid": true, "user": "...", "type": "main"}
+    else:
+        raise Exception(f"SSO 鉴权拦截: {response.json().get('detail')}")
+</code></pre>
+    </div>
+
+    <script>
+        mermaid.initialize({ startOnLoad: true, theme: 'default' });
+    </script>
+</body>
+</html>

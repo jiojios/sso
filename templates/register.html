@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户注册 - SSO</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+    <div class="login-container">
+        <div class="login-card">
+            <div class="brand">
+                <h1>加入 SSO Center</h1>
+                <p>创建一个统一身份账号</p>
+            </div>
+
+            {% if error %}
+            <div class="error-message" style="display: block;">
+                {{ error }}
+            </div>
+            {% endif %}
+
+            <form action="/register" method="POST">
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" name="username" placeholder="建议使用英文字母" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="email">电子邮箱</label>
+                    <input type="email" id="email" name="email" placeholder="name@example.com" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">设置密码</label>
+                    <input type="password" id="password" name="password" placeholder="••••••••" required minlength="6">
+                </div>
+
+                <button type="submit" class="btn-login">立即注册</button>
+            </form>
+
+            <div class="footer-links">
+                <p>已有账号？ <a href="/login">直接登录</a></p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

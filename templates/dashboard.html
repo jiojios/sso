@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>个人中心 - SSO 统一认证</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .dashboard-layout {
+            display: grid;
+            grid-template-columns: 300px 1fr;
+            gap: 2rem;
+            width: 95%;
+            max-width: 1400px;
+            margin: 2rem auto;
+        }
+        .user-info-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 1.5rem;
+            padding: 2rem;
+            text-align: center;
+            height: fit-content;
+        }
+        .avatar {
+            width: 80px; height: 80px;
+            background: linear-gradient(135deg, #6366f1 0%, #a855f7 100%);
+            border-radius: 50%;
+            margin: 0 auto 1.5rem;
+            display: flex; align-items: center; justify-content: center;
+            font-size: 2rem; color: white; font-weight: bold;
+            overflow: hidden;
+            border: 2px solid rgba(255,255,255,0.1);
+        }
+        .avatar img { width: 100%; height: 100%; object-fit: cover; }
+        .main-content { display: flex; flex-direction: column; gap: 2rem; }
+        .grid-forms {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2rem;
+        }
+        .form-card {
+            background: var(--card-bg);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border-color);
+            border-radius: 1.5rem;
+            padding: 2rem;
+        }
+        .status-badge {
+            padding: 0.25rem 0.6rem;
+            border-radius: 1rem;
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+        .status-PENDING { background: rgba(245, 158, 11, 0.2); color: #f59e0b; }
+        .status-APPROVED { background: rgba(16, 185, 129, 0.2); color: #10b981; }
+        .status-REJECTED { background: rgba(239, 68, 68, 0.2); color: #ef4444; }
+        
+        .tab-btn {
+            background: transparent; border: none; color: var(--text-muted);
+            padding: 0.5rem 1rem; cursor: pointer; border-bottom: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        .tab-btn.active { color: var(--primary-color); border-bottom-color: var(--primary-color); }
+        
+        /* 按钮与弹窗样式补齐 */
+        .btn {
+            box-sizing: border-box; margin: 0; padding: 0 1rem; border: 1px solid transparent;
+            border-radius: 0.75rem; cursor: pointer; transition: all 0.2s ease;
+            font-weight: 500; display: flex; align-items: center; justify-content: center;
+            height: 3rem; width: 100%; font-size: 0.95rem; text-decoration: none;
+        }
+        .btn-outline {
+            background: rgba(255, 255, 255, 0.03); border: 1px solid rgba(255, 255, 255, 0.15); color: #e2e8f0;
+        }
+        .btn-outline:hover { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.3); }
+        
+        .modal {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); backdrop-filter: blur(8px); z-index: 1000;
+            align-items: center; justify-content: center;
+        }
+        .modal-content { 
+            background: #1e293b; padding: 3rem; border-radius: 2rem; 
+            width: 90%; max-width: 450px; border: 1px solid rgba(255,255,255,0.1); 
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+        }
+        .modal-footer { display: flex; gap: 1rem; margin-top: 2rem; }
+    </style>
+</head>
+<body>
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+    <div class="dashboard-layout">
+        <!-- 侧边信息 -->
+        <aside class="user-info-card">
+            <div class="avatar">
+                {% if user.avatar_url %}
+                    <img src="{{ user.avatar_url }}" alt="Avatar">
+                {% else %}
+                    {{ user.username[0].upper() }}
+                {% endif %}
+            </div>
+            <h2 style="margin-bottom: 0.5rem;">{{ user.full_name or user.username }}</h2>
+            <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 2rem;">
+                {% if acc_type == 'sub' %}
+                    <span style="color: #34d399; font-size: 0.75rem;">子账号</span> (所属: {{ main_user.username }})
+                {% else %}
+                    {{ user.email or '未绑定邮箱' }}
+                {% endif %}
+            </p>
+            
+            <div style="text-align: left; border-top: 1px solid var(--border-color); padding-top: 1.5rem;">
+                <h4 style="font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; margin-bottom: 1rem;">已拥有系统权限</h4>
+                {% for app in user_apps %}
+                    <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.75rem;">
+                        <span style="color: #10b981;">●</span>
+                        <a href="{{ app.homepage_url }}" target="_blank" style="color: var(--text-main); text-decoration: none; font-size: 0.9rem;">{{ app.name }}</a>
+                    </div>
+                {% else %}
+                    <p style="color: var(--text-muted); font-size: 0.85rem;">暂无系统权限</p>
+                {% endfor %}
+            </div>
+            
+            <div style="margin-top: 2rem; display: flex; flex-direction: column; gap: 0.8rem;">
+                <div style="font-size: 0.75rem; color: var(--text-muted); margin-bottom: 0.5rem; text-align: left;">账号管理</div>
+                <button class="btn btn-outline" onclick="showSection('profile-section')" style="border-color: #818cf8; color: #818cf8;">✏️ 个人资料</button>
+                {% if acc_type == 'main' %}
+                <button class="btn btn-outline" onclick="showSection('sub-accounts-section')" style="border-color: #34d399; color: #34d399;">👥 子账号管理</button>
+                <button class="btn btn-outline" onclick="showSection('apply-section')" style="border-color: #fbbf24; color: #fbbf24;">🚀 申请中心</button>
+                {% endif %}
+                <a href="/logout" class="btn btn-outline" style="margin-top: 0.5rem;">安全退出</a>
+            </div>
+        </aside>
+
+        <!-- 主操作区 -->
+        <main class="main-content">
+            <!-- 个人资料部分 (默认隐藏，通过 JS 切换) -->
+            <section id="profile-section" class="form-card" style="display: none;">
+                <h3 style="margin-bottom: 1.5rem;">个人资料设置</h3>
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+                    <button class="btn btn-login" onclick="openModal('editProfileModal')">修改资料</button>
+                    <button class="btn btn-login" style="background: #ef4444;" onclick="openModal('changePasswordModal')">修改密码</button>
+                </div>
+            </section>
+
+            <!-- 子账号管理部分 -->
+            <section id="sub-accounts-section" class="form-card" style="display: none;">
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem;">
+                    <h3>👥 子账号管理</h3>
+                    <button class="btn btn-login btn-sm" style="width: auto; padding: 0 1rem;" onclick="openModal('addSubAccountModal')">+ 新建子账号</button>
+                </div>
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.1); text-align: left;">
+                            <th style="padding: 1rem; color: var(--text-muted); font-size: 0.8rem;">用户名</th>
+                            <th style="padding: 1rem; color: var(--text-muted); font-size: 0.8rem;">姓名</th>
+                            <th style="padding: 1rem; color: var(--text-muted); font-size: 0.8rem;">状态</th>
+                            <th style="padding: 1rem; color: var(--text-muted); font-size: 0.8rem; text-align: right;">操作</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for sub in sub_accounts %}
+                        <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                            <td style="padding: 1rem;">{{ sub.username }}</td>
+                            <td style="padding: 1rem;">{{ sub.full_name or '-' }}</td>
+                            <td style="padding: 1rem;">
+                                <span class="status-badge status-{{ 'APPROVED' if sub.status == 'active' else 'REJECTED' }}">
+                                    {{ '正常' if sub.status == 'active' else '冻结' }}
+                                </span>
+                            </td>
+                            <td style="padding: 1rem; text-align: right;">
+                                <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+                                    <form action="/sub-accounts/update-status" method="POST">
+                                        <input type="hidden" name="sub_id" value="{{ sub.id }}">
+                                        <input type="hidden" name="status_val" value="{{ 'frozen' if sub.status == 'active' else 'active' }}">
+                                        <button type="submit" class="btn btn-outline btn-sm">{{ '冻结' if sub.status == 'active' else '激活' }}</button>
+                                    </form>
+                                    <form action="/sub-accounts/delete" method="POST" onsubmit="return confirm('确定删除子账号？')">
+                                        <input type="hidden" name="sub_id" value="{{ sub.id }}">
+                                        <button type="submit" class="btn btn-outline btn-sm" style="border-color: #ef4444; color: #ef4444;">删除</button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+
+            <div id="apply-section">
+                <div class="grid-forms">
+                    <!-- 申请已有系统 -->
+                    <section class="form-card">
+                        <h3 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 1.5rem;">🔑</span> 申请已有系统权限
+                        </h3>
+                        <form action="/apply/access" method="POST">
+                            <div class="form-group">
+                                <label>选择目标系统</label>
+                                <select name="app_id" required style="width: 100%; background: #0f172a; border: 1px solid var(--border-color); color: white; padding: 0.75rem; border-radius: 0.5rem;">
+                                    <option value="">-- 请选择系统 --</option>
+                                    {% for app in all_apps %}
+                                        <option value="{{ app.id }}">{{ app.name }}</option>
+                                    {% endfor %}
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-login" style="margin-top: 1rem; width: 100%;">提交申请</button>
+                        </form>
+                    </section>
+    
+                    <!-- 申请新应用注册 -->
+                    <section class="form-card">
+                        <h3 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                            <span style="font-size: 1.5rem;">🚀</span> 申请注册新系统
+                        </h3>
+                        <form action="/apply/new-app" method="POST">
+                            <div class="form-group"><label>系统名称</label><input type="text" name="app_name" placeholder="如：文档中心" required></div>
+                            <div class="form-group"><label>APP_KEY</label><input type="text" name="app_key" placeholder="如：docs_v1" required></div>
+                            <div class="form-group"><label>主页地址</label><input type="url" name="homepage_url" placeholder="http://..." required></div>
+                            <button type="submit" class="btn btn-login" style="margin-top: 1rem; width: 100%; background: linear-gradient(135deg, #10b981 0%, #3b82f6 100%);">提交注册申请</button>
+                        </form>
+                    </section>
+                </div>
+    
+                <!-- 申请历史 -->
+                <section class="form-card" style="margin-top: 2rem;">
+                    <h3 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.75rem;">
+                        <span style="font-size: 1.5rem;">📜</span> 申请历史进度
+                    </h3>
+                <div style="width: 100%; overflow-x: auto;">
+                    <table style="width: 100%; border-collapse: collapse; table-layout: fixed;">
+                        <thead>
+                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.1);">
+                                <th style="width: 20%; padding: 1rem; text-align: left; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">申请类型</th>
+                                <th style="width: 35%; padding: 1rem; text-align: left; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">申请内容</th>
+                                <th style="width: 25%; padding: 1rem; text-align: left; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">申请时间</th>
+                                <th style="width: 20%; padding: 1rem; text-align: right; color: var(--text-muted); font-size: 0.8rem; text-transform: uppercase;">当前状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for req in my_requests %}
+                            <tr style="border-bottom: 1px solid rgba(255,255,255,0.05);">
+                                <td style="width: 20%; padding: 1.2rem 1rem; text-align: left;">
+                                    <span style="color: var(--text-muted); font-size: 0.9rem;">{{ "新应用注册" if req.request_type == "NEW_APP" else "系统权限" }}</span>
+                                </td>
+                                <td style="width: 35%; padding: 1.2rem 1rem; text-align: left;">
+                                    {% if req.request_type == "NEW_APP" %}
+                                        <div style="font-weight: 600; color: #818cf8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">{{ req.app_name }}</div>
+                                        <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">Key: {{ req.app_key }}</div>
+                                    {% else %}
+                                        {% for app in all_apps %}
+                                            {% if app.id == req.existing_app_id %}
+                                                <div style="font-weight: 600; color: #c084fc;">{{ app.name }}</div>
+                                                <div style="font-size: 0.75rem; color: var(--text-muted); margin-top: 0.2rem;">ID: {{ app.id }}</div>
+                                            {% endif %}
+                                        {% endfor %}
+                                    {% endif %}
+                                </td>
+                                <td style="width: 25%; padding: 1.2rem 1rem; text-align: left;">
+                                    <div style="font-size: 0.85rem; font-family: 'Consolas', monospace; color: var(--text-muted);">
+                                        {{ req.created_at.replace('T', ' ')[:19] }}
+                                    </div>
+                                </td>
+                                <td style="width: 20%; padding: 1.2rem 1rem; text-align: right;">
+                                    <div style="display: flex; gap: 0.5rem; justify-content: flex-end; align-items: center;">
+                                        <span class="status-badge status-{{ req.status }}">
+                                            {{ "待审批" if req.status == "PENDING" else ("已通过" if req.status == "APPROVED" else "已拒绝") }}
+                                        </span>
+                                        {% if req.status == "PENDING" %}
+                                        <form action="/apply/revoke" method="POST" style="margin: 0;" onsubmit="return confirm('确定撤回该申请吗？');">
+                                            <input type="hidden" name="req_id" value="{{ req.id }}">
+                                            <button type="submit" class="btn btn-outline btn-sm" style="color: #ef4444; border-color: #ef4444; padding: 0.2rem 0.5rem; font-size: 0.75rem;">撤回</button>
+                                        </form>
+                                        {% endif %}
+                                    </div>
+                                </td>
+                            </tr>
+                            {% else %}
+                            <tr><td colspan="4" style="text-align: center; padding: 4rem; color: var(--text-muted);">暂无申请记录</td></tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- 编辑资料弹窗 -->
+    <div id="editProfileModal" class="modal">
+        <div class="modal-content">
+            <h2 style="margin-bottom: 1.5rem;">编辑个人资料</h2>
+            <form action="/profile/update" method="POST">
+                <div class="form-group">
+                    <label>全名 / 昵称</label>
+                    <input type="text" name="full_name" value="{{ user.full_name or '' }}" placeholder="请输入您的称呼">
+                </div>
+                {% if acc_type == 'main' %}
+                <div class="form-group">
+                    <label>电子邮箱</label>
+                    <input type="email" name="email" value="{{ user.email or '' }}" placeholder="yourname@example.com">
+                </div>
+                {% endif %}
+                <div class="form-group">
+                    <label>自定义头像 URL</label>
+                    <input type="text" name="avatar_url" value="{{ user.avatar_url or '' }}" placeholder="https://image.url/xxx.png">
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-login" style="flex: 1;">保存修改</button>
+                    <button type="button" class="btn btn-outline" style="flex: 1;" onclick="closeModal('editProfileModal')">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 修改密码弹窗 -->
+    <div id="changePasswordModal" class="modal">
+        <div class="modal-content">
+            <h2 style="margin-bottom: 1.5rem;">修改安全密码</h2>
+            <form action="/profile/change-password" method="POST">
+                <div class="form-group">
+                    <label>验证旧密码</label>
+                    <input type="password" name="old_password" required placeholder="请输入当前使用的密码">
+                </div>
+                <div class="form-group">
+                    <label>设定新密码</label>
+                    <input type="password" name="new_password" required placeholder="建议包含字母与数字组合">
+                </div>
+                <div style="background: rgba(239,68,68,0.1); padding: 1rem; border-radius: 0.5rem; border: 1px solid rgba(239,68,68,0.2); margin-top: 1.5rem; font-size: 0.8rem; color: #fca5a5;">
+                    提示：密码修改成功后，系统将为了您的安全要求重新登录。
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-login" style="flex: 1; background: linear-gradient(135deg, #ef4444 0%, #b91c1c 100%);">确认修改</button>
+                    <button type="button" class="btn btn-outline" style="flex: 1;" onclick="closeModal('changePasswordModal')">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 新建子账号弹窗 -->
+    <div id="addSubAccountModal" class="modal">
+        <div class="modal-content">
+            <h2 style="margin-bottom: 1.5rem;">新建子账号</h2>
+            <form action="/sub-accounts/create" method="POST">
+                <div class="form-group">
+                    <label>用户名</label>
+                    <input type="text" name="username" required placeholder="子账号登录名">
+                </div>
+                <div class="form-group">
+                    <label>姓名 / 昵称</label>
+                    <input type="text" name="full_name" placeholder="展示名称">
+                </div>
+                <div class="form-group">
+                    <label>初始密码</label>
+                    <input type="password" name="password" required>
+                </div>
+                <div style="background: rgba(52,211,153,0.1); padding: 1rem; border-radius: 0.5rem; font-size: 0.8rem; color: #6ee7b7; margin: 1rem 0;">
+                    注意：子账号将继承主账号的所有系统级访问权限。
+                </div>
+                <div class="modal-footer">
+                    <button type="submit" class="btn btn-login" style="flex: 1;">立即创建</button>
+                    <button type="button" class="btn btn-outline" style="flex: 1;" onclick="closeModal('addSubAccountModal')">取消</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function openModal(id) { document.getElementById(id).style.display = 'flex'; }
+        function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+        
+        function showSection(id) {
+            if(document.getElementById('profile-section')) document.getElementById('profile-section').style.display = 'none';
+            if(document.getElementById('sub-accounts-section')) document.getElementById('sub-accounts-section').style.display = 'none';
+            if(document.getElementById('apply-section')) document.getElementById('apply-section').style.display = 'none';
+            document.getElementById(id).style.display = 'block';
+        }
+        
+        // 如果是子账号，默认显示个人资料
+        {% if acc_type == 'sub' %}
+        showSection('profile-section');
+        {% endif %}
+
+        window.onclick = function(event) {
+            if (event.target.classList.contains('modal')) {
+                event.target.style.display = 'none';
+            }
+        }
+    </script>
+</body>
+</html>

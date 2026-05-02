@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SSO Auth Center - 首页</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <style>
+        .hero-section {
+            text-align: center;
+            animation: fadeIn 0.8s ease-out;
+        }
+        .hero-section h1 {
+            font-size: 3.5rem;
+            margin-bottom: 1.5rem;
+            background: linear-gradient(to right, #818cf8, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .hero-section p {
+            font-size: 1.25rem;
+            color: var(--text-muted);
+            margin-bottom: 3rem;
+            max-width: 600px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .cta-group {
+            display: flex;
+            gap: 1.5rem;
+            justify-content: center;
+        }
+        .btn-large {
+            padding: 1rem 2rem;
+            border-radius: 1rem;
+            font-size: 1.125rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 0.3s;
+        }
+        .btn-primary { background: var(--primary-color); color: white; }
+        .btn-outline { border: 1px solid var(--border-color); color: white; background: rgba(255,255,255,0.05); }
+        .btn-large:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0,0,0,0.2); }
+    </style>
+</head>
+<body>
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+    <div class="hero-section">
+        <h1>SSO 统一身份认证中心</h1>
+        <p>高性能、安全、极简。为您的多应用生态提供一站式账号管理与单点登录服务。</p>
+        
+        <div class="cta-group">
+            <a href="/login" class="btn-large btn-primary">立即登录</a>
+            <a href="/docs/sso" class="btn-large btn-outline">集成文档</a>
+            <a href="/admin/users" class="btn-large btn-outline">管理后台</a>
+        </div>
+    </div>
+</body>
+</html>

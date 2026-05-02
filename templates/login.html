@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>统一身份认证 - SSO</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+    <div class="blob blob-1"></div>
+    <div class="blob blob-2"></div>
+
+    <div class="login-container">
+        <div class="login-card">
+            <div class="brand">
+                <h1>SSO Auth Center</h1>
+                <p>请登录以访问您的应用</p>
+            </div>
+
+            {% if error %}
+            <div class="error-message" style="display: block;">
+                {{ error }}
+            </div>
+            {% endif %}
+
+            <form action="/login?redirect_uri={{ redirect_uri }}" method="POST">
+                <input type="hidden" name="app_key" value="{{ app_key or '' }}">
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <div class="input-wrapper">
+                        <input type="text" id="username" name="username" placeholder="请输入用户名" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <div class="input-wrapper">
+                        <input type="password" id="password" name="password" placeholder="••••••••" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn-login">立即登录</button>
+            </form>
+
+            <div class="footer-links">
+                <p>没有账号？ <a href="#">联系管理员注册</a></p>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
